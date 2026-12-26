@@ -1,0 +1,19 @@
+# Frozen Phone
+
+A low-poly, pixel-crisp 3D real-time strategy game for iPhone Safari and desktop browsers, in one self-contained HTML file. It works offline and has no dependencies: vanilla JavaScript, raw WebGL 2, Canvas 2D and Web Audio, with every model, icon and sound generated in code.
+
+## Play
+
+Open `FrozenPhone.html` in a browser. Lead Humans, Orcs, Undead or Elves against one or three computer rivals.
+
+- **Touch:** tap to select or send units, drag to pan, pinch to zoom, twist to turn, hold and drag to box-select.
+- **Mouse and keys:** left click selects, right click orders, WASD pans, Q and E turn, the wheel zooms, B builds, T attacks, Space finds your hero.
+
+## Build and test
+
+The source parts are in `src/`.
+
+```sh
+./src/build.sh      # joins the parts into FrozenPhone.html
+node src/test.js    # rule tests, no browser needed
+```
