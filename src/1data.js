@@ -1,4 +1,5 @@
 // ===================== DATA: factions, units, buildings, heroes, items =====================
+const VERSION = '1.1';                                         // shown on the title screen; see CHANGELOG.md
 const MAP = 128, TICK = 1 / 20, NEUT = 4, PASS = 5;           // owners 0-3 players, 4 hostile wildlife, 5 passive
 const DAYLEN = 240;                                            // seconds for a full day + night
 const UPKEEP = [[50, 1, 'No upkeep'], [80, .7, 'Low upkeep'], [999, .4, 'High upkeep']];
