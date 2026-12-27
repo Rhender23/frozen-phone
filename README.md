@@ -11,9 +11,9 @@ A low-poly, pixel-crisp 3D real-time strategy game for iPhone Safari and desktop
 
 ## Versions
 
-The title screen shows the version. Every version stays playable on the [versions page](https://rhender23.github.io/frozen-phone/versions/), is tagged in git (`v1.0`, `v1.1`), and is described in [CHANGELOG.md](CHANGELOG.md).
+The title screen shows the version. Every version is kept in `versions/`, stays playable on the [versions page](https://rhender23.github.io/frozen-phone/versions/), and is described in [CHANGELOG.md](CHANGELOG.md).
 
-To release a new one: raise `VERSION` in `src/1data.js`, run the build, add it to `CHANGELOG.md` and `versions/index.html`, commit, then tag the commit.
+To release a new one: raise `VERSION` in `src/1data.js`, run the build, add it to `CHANGELOG.md` and `versions/index.html`, then commit. The build refuses to change a version that is already committed.
 
 ## Build and test
 
