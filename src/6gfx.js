@@ -17,22 +17,23 @@ out vec4 o;
 vec3 pal(float m,int t){return texelFetch(uPal,ivec2(t,int(m+.5)),0).rgb;}
 float shadow(vec3 p,vec3 n){vec4 s=uSM*vec4(p+n*.09,1.);vec3 q=s.xyz*.5+.5;if(q.x<.01||q.y<.01||q.x>.99||q.y>.99||q.z>1.)return 1.;float a=0.;vec2 px=vec2(1./1024.);
  for(int i=0;i<4;i++){vec2 d=vec2(float(i&1),float(i>>1))-.5;a+=texture(uShad,q.xy+d*px*1.3).r<q.z-.0022?0.:.25;}return a;}
+vec3 glow(vec3 c,float m,vec3 n,vec3 p,float by){c*=uAmb;for(int i=0;i<8;i++){if(uL[i].w<=0.)continue;vec3 d=uL[i].xyz-p;float r=length(d)/uL[i].w;float k=max(0.,1.-r*r)*(.45+.55*max(0.,dot(n,normalize(d))));k=floor(k*4.+by*.9)/4.;c+=uLC[i]*k*(pal(m,1)*.8+.12)*(.4+.6*uNight);}return c;}
 vec3 lit(float m,vec3 n,vec3 p,float tint,float emi){
  float by=bayer(gl_FragCoord.xy);vec3 v=normalize(uEye-p);
  float s=shadow(p,n),nl=dot(n,uSun);float l=max(nl,0.)*s*.78+.2+n.y*.1+tint;
  l+=(by-.5)*.07;int t=l>.62?0:l>.36?1:l>.2?2:3;vec3 c=emi>.5?pal(m,by<.25+.25*sin(uTime*5.+p.x*3.+p.z)?0:1):pal(m,t);
  if(emi<.5){float rim=pow(1.-max(dot(n,v),0.),3.);if(rim*max(nl+.35,0.)*s>.24)c+=vec3(.20,.15,.07)*(1.-uNight*.6);
-  c*=uAmb;for(int i=0;i<8;i++){if(uL[i].w<=0.)continue;vec3 d=uL[i].xyz-p;float r=length(d)/uL[i].w;float k=max(0.,1.-r*r)*(.45+.55*max(0.,dot(n,normalize(d))));k=floor(k*4.+by*.9)/4.;c+=uLC[i]*k*(pal(m,1)*.8+.12)*(.4+.6*uNight);}}
+  c=glow(c,m,n,p,by);}
  return c;}
 vec3 fog(vec3 c,vec3 p){if(uFogOn<.5)return c;vec2 f=texture(uFog,p.xz/128.).rg;float by=bayer(gl_FragCoord.xy);
  if(f.g<.12+by*.55)return vec3(.027,.035,.075);if(f.r<.2+by*.55){float g=dot(c,vec3(.3,.5,.2));c=mix(vec3(g)*vec3(.72,.85,1.15),c,.35)*.46;}return c;}
 `;
 const SH = {
   mesh: [GL_COMMON + `
-layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in float aM;layout(location=3)in vec3 aV;layout(location=4)in vec4 i0;layout(location=5)in vec4 i1;layout(location=6)in vec4 i2;layout(location=7)in vec4 i3;
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in float aM;layout(location=3)in vec3 aV;layout(location=4)in vec4 i0;layout(location=5)in vec4 i1;layout(location=6)in vec4 i2;layout(location=7)in vec4 i3;layout(location=8)in vec4 aT;out vec4 vT;out vec3 vL;
 uniform mat4 uVP;uniform float uTime;out vec3 vP,vN;flat out float vM;flat out vec4 vI;out float vH;flat out float vC;
 vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}vec3 rz(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z);}
-void main(){float b=floor(aM/64.);float m=aM-b*64.;vec3 p=aP-aV,n=aN;float w=i2.y,s=sin(i2.x),a=i2.z;
+void main(){float pt=step(1024.,aM),a0=aM-pt*1024.;float b=floor(a0/64.);float m=a0-b*64.;vT=aT;vL=aP;vec3 p=aP-aV,n=aN;float w=i2.y,s=sin(i2.x),a=i2.z;
  float sw=a>0.?(a<.3?mix(0.,-2.4,a/.3):a<.55?mix(-2.4,.7,(a-.3)/.25):mix(.7,0.,(a-.55)/.45)):0.;
  if(b==1.){p=rx(p,s*w*.75);n=rx(n,s*w*.75);}else if(b==2.){p=rx(p,-s*w*.75);n=rx(n,-s*w*.75);}
  else if(b==3.){float q=s*w*.5+sw*.25;p=rx(p,q);n=rx(n,q);}else if(b==4.){float q=-s*w*.45+sw;p=rx(p,q);n=rx(n,q);}
@@ -40,10 +41,23 @@ void main(){float b=floor(aM/64.);float m=aM-b*64.;vec3 p=aP-aV,n=aN;float w=i2.
  else if(b==6.){float q=sin(uTime*6.+i0.x)*.5+.1;p=rz(p,q);n=rz(n,q);}else if(b==7.){float q=-sin(uTime*6.+i0.x)*.5-.1;p=rz(p,q);n=rz(n,q);}
  else if(b==8.){p=ry(p,uTime*2.5);n=ry(n,uTime*2.5);}
  p+=aV;vH=p.y;p.y+=abs(s)*w*.07;p=rx(p,i3.x);n=rx(n,i3.x);p*=vec3(i1.x,i1.x*i3.z,i1.x);n=normalize(n/vec3(1.,i3.z,1.));p=ry(p,i0.w);n=ry(n,i0.w);p+=i0.xyz;
- vP=p;vN=n;vM=m>62.5?48.+i1.y:m;vI=vec4(i1.zw,i2.w,i3.y);vC=0.;gl_Position=uVP*vec4(p,1.);}`,
+ vP=p;vN=n;vM=m>62.5?48.+i1.y:m;vI=vec4(i1.zw,i2.w,i3.y);vC=pt;gl_Position=uVP*vec4(p,1.);}`,
   GL_FRAG + `in vec3 vP,vN;flat in float vM;flat in vec4 vI;in float vH;flat in float vC;
+in vec4 vT;in vec3 vL;
+float ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}
+// painted look: a smooth blend along the ramp, with light, worn edges and brush strokes painted onto each face
+vec3 paint(float m,vec3 n,vec3 p){float by=bayer(gl_FragCoord.xy);vec3 v=normalize(uEye-p);bool side=vT.w>0.,fc=vT.z>0.;
+ vec2 q=fc?vT.xy*vT.zw:side?vec2(atan(vL.z,vL.x)*.3,vT.y*vT.w):vL.xz;q=floor(q*48.)/48.;vec2 sd=vec2(m*3.7,floor(vT.w*31.));
+ float x=.47+n.y*.17+(pn(q*vec2(17.,7.)+sd)*.6+pn(q*vec2(38.,17.)+sd)*.4-.5)*.24+clamp(vL.y-.6,-.5,.5)*.16;
+ if(side)x+=(vT.y-.5)*.34;
+ if(fc){vec2 e=min(vT.xy,1.-vT.xy)*vT.zw;x+=.24*(1.-smoothstep(.012,.04,min(e.x,e.y)))*(.25+.75*vT.y)-.16*(1.-smoothstep(0.,.07,vT.y*vT.w));}
+ if(m==${MT.iron}.||m==${MT.brass}.){float g=sin((vT.x*1.1+vT.y*.8)*6.3+sd.x+sd.y);x+=pow(max(g,0.),5.)*.32-.07;}
+ float s=shadow(p,n),nl=dot(n,uSun);x=clamp(x+(max(nl,0.)*s-.3)*.4,0.,1.)*3.;float i=min(floor(x),2.);
+ vec3 c=mix(pal(m,3-int(i)),pal(m,2-int(i)),x-i);c=max(mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.3),vec3(0.));
+ float rim=pow(1.-max(dot(n,v),0.),3.)*max(nl+.35,0.)*s;c+=vec3(.26,.2,.1)*smoothstep(.12,.4,rim)*(1.-uNight*.6);return glow(c,m,n,p,by);}
 void main(){if(vH>vI.z)discard;float by=bayer(gl_FragCoord.xy);if(by<vI.w)discard;bool e=vM>=22.&&vM<=25.||vM==33.||vM>=39.&&vM<=40.||vM==${MT.murk}.||vM==${MT.blue}.||vM==${MT.red}.;
- vec3 c=lit(vM,normalize(vN),vP,0.,e?1.:0.);if(vH>vI.z-.09&&vI.z<50.)c=vec3(1.,.85,.5);
+ vec3 c=vC>.5&&!e?paint(vM,normalize(vN),vP):lit(vM,normalize(vN),vP,0.,e?1.:0.);if(vH>vI.z-.09&&vI.z<50.)c=vec3(1.,.85,.5);
  if(vI.y>2.5)c=mix(c,vec3(1.,.25,.2),.6);else if(vI.y>1.5)c=mix(c,vec3(.4,1.,.55),.55);else if(vI.y>.5)c=mix(c,vec3(1.),.3);
  if(vI.x<250.)c=fog(c,vP);o=vec4(c,c.b<.076&&c.r<.028?0.:vI.x/255.);}`],
   land: [GL_COMMON + `
@@ -83,9 +97,9 @@ class Gfx {
     // palette texture
     const pd = new Uint8Array(64 * 4 * 4); RAMPS.forEach((r, i) => r.forEach((c, t) => { const o = (i * 4 + t) * 4; pd[o] = c >> 16; pd[o + 1] = c >> 8 & 255; pd[o + 2] = c & 255; pd[o + 3] = 255; })); this.pal = this.tex(4, 64, pd);
     // model geometry in one buffer
-    this.mod = {}; const all = []; let n = 0; for (const k in M3) { const q = new Mesh(); M3[k](q); this.mod[k] = { s: n / 10, n: q.v.length / 10 }; let top = 0; for (let i = 1; i < q.v.length; i += 10) top = Math.max(top, q.v[i]); this.mod[k].top = top; let hy = 0, hz = 0, hn = 0, tp = 0; for (let i = 0; i < q.v.length; i += 10) if ((q.v[i + 6] / 64 | 0) == 5) { hy += q.v[i + 1]; hz += q.v[i + 2]; hn++; tp = Math.max(tp, q.v[i + 1]); } if (hn) this.mod[k].head = [hy / hn, hz / hn]; all.push(q.v); n += q.v.length; }
+    this.mod = {}; const all = []; let n = 0; for (const k in M3) { const q = new Mesh(); M3[k](q); this.mod[k] = { s: n / 14, n: q.v.length / 14 }; let top = 0; for (let i = 1; i < q.v.length; i += 14) top = Math.max(top, q.v[i]); this.mod[k].top = top; let hy = 0, hz = 0, hn = 0, tp = 0; for (let i = 0; i < q.v.length; i += 14) if ((q.v[i + 6] % 1024 / 64 | 0) == 5) { hy += q.v[i + 1]; hz += q.v[i + 2]; hn++; tp = Math.max(tp, q.v[i + 1]); } if (hn) this.mod[k].head = [hy / hn, hz / hn]; all.push(q.v); n += q.v.length; }
     const vb = new Float32Array(n); let o = 0; for (const v of all) { vb.set(v, o); o += v.length; } this.vb = this.buf(vb); this.ib = gl.createBuffer(); this.cap = 0; this.inst = new Float32Array(16 * 4096); this.lists = {};
-    this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);[[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 3, 28]].forEach(([l, s, f]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 40, f); }); for (let i = 4; i < 8; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
+    this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);[[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 3, 28], [8, 4, 40]].forEach(([l, s, f]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 56, f); }); for (let i = 4; i < 8; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
     this.sm = 1024; this.shT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shT); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024); this.par(gl.NEAREST); this.shF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shT, 0); gl.drawBuffers([gl.NONE]);
     this.fogT = this.tex(N, N, new Uint8Array(N * N * 2), gl.RG8, gl.RG, gl.LINEAR); this.blT = this.tex(N, N, new Uint8Array(N * N), gl.R8, gl.RED, gl.LINEAR); this.fogC = new Uint8Array(N * N * 2); this.wq = this.buf(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1])); this.waO = gl.createVertexArray(); gl.bindVertexArray(this.waO); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); this.nov = gl.createVertexArray();
     this.w = this.h = 0; this.lights = []; this.sunA = .6; this.frame = 0;
