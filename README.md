@@ -6,7 +6,7 @@ A low-poly, pixel-crisp 3D real-time strategy game for iPhone Safari and desktop
 
 **[Play it in your browser](https://rhender23.github.io/frozen-phone/)**, or download `FrozenPhone.html` and open it. Lead Humans, Orcs, Undead or Elves against one or three computer rivals.
 
-- **Touch:** tap to select or send units, drag to pan, pinch to zoom, twist to turn, hold and drag to box-select.
+- **Touch:** tap to select or send units, drag to pan, pinch to zoom, twist to turn, hold and drag to box-select. Hold a button, or tap ? first, to read what it does.
 - **Mouse and keys:** left click selects, right click orders, WASD pans, Q and E turn, the wheel zooms, B builds, T attacks, Space finds your hero.
 
 ## Versions

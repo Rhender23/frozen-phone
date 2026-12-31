@@ -19,9 +19,9 @@ function aiThink(G, p) {
   const mines = G.blds.filter(b => b.t == 'mine' && !b.dead && b.gold > 0 && halls.some(h => h.bp >= 1 && dst(h, b) < 13)), load = new Map(mines.map(b => [b.id, 0]));
   for (const w of wk) if (w.ord.k == 'gather' && load.has(w.ord.id)) load.set(w.ord.id, load.get(w.ord.id) + 1);
   const wood = wk.filter(w => w.ord.k == 'lumber'); let short = mines.find(b => load.get(b.id) < 5);
-  for (const w of wk) if (w.ord.k == 'idle' || w.ord.k == 'move') { if (short && load.get(short.id) < 5) { G.setOrd(w, { k: 'gather', id: short.id }); load.set(short.id, load.get(short.id) + 1); } else { const c = G.findTree(w.x, w.z, 24, w.id); if (c >= 0) G.setOrd(w, { k: 'lumber', c }); } }
+  for (const w of wk) if (w.ord.k == 'idle' || w.ord.k == 'move') { if (short && load.get(short.id) < 5) { G.setOrd(w, { k: 'gather', id: short.id }); load.set(short.id, load.get(short.id) + 1); } else { const c = G.findTree(w.x, w.z, 24, w.id, w); if (c >= 0) G.setOrd(w, { k: 'lumber', c }); } }
   if (short && load.get(short.id) < 5 && wood.length > 3) G.setOrd(wood[0], { k: 'gather', id: short.id });
-  if (!wood.length && p.l < 120) { const w = wk.find(w => w.ord.k == 'gather' && !w.hid && !w.carry); if (w && wk.length > 5) { const c = G.findTree(w.x, w.z, 24, w.id); if (c >= 0) G.setOrd(w, { k: 'lumber', c }); } }
+  if (!wood.length && p.l < 120) { const w = wk.find(w => w.ord.k == 'gather' && !w.hid && !w.carry); if (w && wk.length > 5) { const c = G.findTree(w.x, w.z, 24, w.id, w); if (c >= 0) G.setOrd(w, { k: 'lumber', c }); } }
   // unfinished buildings that lost their builder
   if (f == 'human' || f == 'orc') for (const b of bs) if (b.bp < 1 && !my.some(e => e.ord.k == 'repair' && e.ord.id == b.id)) { const w = G.near(wk, b, w => !w.hid); if (w) G.setOrd(w, { k: 'repair', id: b.id }); }
   // ---- what to build next ----

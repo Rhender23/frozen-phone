@@ -76,6 +76,8 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=ivec2(uR)-1;vec4 c=texelFetch(uC,p,
   blit: [GL_COMMON + `void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`, GL_COMMON + `uniform sampler2D uC;uniform vec2 uR,uS;out vec4 o;void main(){ivec2 p=ivec2(floor(gl_FragCoord.xy/uS*uR));o=vec4(texelFetch(uC,clamp(p,ivec2(0),ivec2(uR)-1),0).rgb,1.);}`],
 };
 
+// where a tree is drawn, a little off the middle of its cell: x, z, scale, seed
+const treeAt = i => { const r = (i * 7919 % 97) / 97; return [i % N + .5 + (r - .5) * .4, (i / N | 0) + .5 + ((i * 31 % 89) / 89 - .5) * .4, .92 + r * .42, r]; };
 class Gfx {
   constructor(cv) {
     const gl = this.gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.FP_TEST }); if (!gl) throw new Error('no webgl2'); this.cv = cv; this.P = {};
@@ -106,7 +108,7 @@ class Gfx {
   buildTrees(G) {
     if (this.treeV == G.treeVer && this.treeG == G) return; this.treeV = G.treeVer; this.treeG = G; const gl = this.gl, kinds = ['tree0', 'tree1', 'tree2', 'stump', 'deco0', 'deco1', 'deco2', 'deco3'], bk = Array.from({ length: 64 }, () => kinds.map(() => []));
     const put = (x, z, k, s, r, id) => bk[(z >> 4) * 8 + (x >> 4)][k].push(x, G.ht(x, z) - .04, z, r, s, 0, id, 0, 0, 0, 0, 99, 0, 0, 1, 0);
-    for (const i of G.w.trees) { const r = (i * 7919 % 97) / 97, x = i % N + .5 + (r - .5) * .4, z = (i / N | 0) + .5 + ((i * 31 % 89) / 89 - .5) * .4; if (G.treeHp.has(i)) put(x, z, i * 13 % 3, .92 + r * .42, r * 6, 1 + i % 60); else put(x, z, 3, 1, r * 6, 61); }
+    for (const i of G.w.trees) { const [x, z, s, r] = treeAt(i); if (G.treeHp.has(i)) put(x, z, i * 13 % 3, s, r * 6, 1 + i % 60); else put(x, z, 3, 1, r * 6, 61); }
     const D = G.w.deco; for (let i = 0; i < D.length; i += 3) put(D[i], D[i + 1], 4 + D[i + 2], .8 + (i % 7) * .08, i, 62);
     const out = []; this.tr = []; let o = 0; bk.forEach((b, c) => b.forEach((l, k) => { if (l.length) { this.tr.push({ c, k: kinds[k], o, n: l.length / 16 }); for (const v of l) out.push(v); o += l.length * 4; } })); if (!this.trB) this.trB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.trB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
   }
@@ -124,6 +126,15 @@ class Gfx {
   project(x, y, z) { const m = this.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5, .5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5, w]; }
   ray(u, v) { const m = this.ivp, f = z => { const x = u * 2 - 1, y = 1 - v * 2, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; }; return [f(-1), f(1)]; }
   pick(G, u, v) { const [a, b] = this.ray(u, v), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); let p = 0; for (let t = 0; t < Math.min(L, 220); t += .4) { const x = a[0] + d[0] / L * t, y = a[1] + d[1] / L * t, z = a[2] + d[2] / L * t; if (y < Math.max(G.ht(x, z), .1)) { let lo = p, hi = t; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (a[1] + d[1] / L * m < G.ht(a[0] + d[0] / L * m, a[2] + d[2] / L * m)) hi = m; else lo = m; } return { x: clamp(a[0] + d[0] / L * hi, 1, N - 1), z: clamp(a[2] + d[2] / L * hi, 1, N - 1) }; } p = t; } return null; }
+  // the first standing tree under a screen point, crown included. pad widens it for fingers. -1 if none
+  pickTree(G, u, v, pad = .08) {
+    const [a, b] = this.ray(u, v), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
+    for (let t = 0; t < Math.min(L, 220); t += .12) {
+      const x = a[0] + d[0] / L * t, y = a[1] + d[1] / L * t, z = a[2] + d[2] / L * t; if (y > 14 || x < 0 || z < 0 || x >= N || z >= N) continue; const g = G.ht(x, z); if (y > g + 4.5) continue;
+      for (let k = 0; k < 9; k++) { const X = (x | 0) + k % 3 - 1, Z = (z | 0) + (k / 3 | 0) - 1, i = Z * N + X; if (X < 0 || X >= N || !G.treeHp.has(i) || !G.cfg.reveal && !G.expl[i]) continue; const [tx, tz, s] = treeAt(i), h = (y - G.ht(tx, tz)) / s; if (h > -.1 && h < 2.45 && Math.hypot(x - tx, z - tz) < (.76 * (1 - Math.max(0, h) / 2.6) + pad) * s) return i; }
+      if (y < Math.max(g, .1)) return -1;
+    } return -1;
+  }
   flush() { let n = 0; for (const k in this.lists) n += this.lists[k].length; if (n > this.inst.length) this.inst = new Float32Array(n * 1.5 | 0); let o = 0; this.dr = []; for (const k in this.lists) { const l = this.lists[k]; if (l.length) { this.inst.set(l, o); this.dr.push([k, o * 4, l.length / 16]); o += l.length; } } const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.ib); gl.bufferData(gl.ARRAY_BUFFER, this.inst.subarray(0, o), gl.DYNAMIC_DRAW); this.lists = {}; }
   drawInst(sh) {
     const gl = this.gl; gl.bindVertexArray(this.vao); const go = (k, o, n) => { const m = this.mod[k]; if (!m) return; for (let i = 0; i < 4; i++) gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 64, o + i * 16); gl.drawArraysInstanced(gl.TRIANGLES, m.s, m.n, n); };
